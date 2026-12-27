@@ -324,10 +324,7 @@ def do_report(args):
 
     if args["--detailed"]:
         tasks.reverse()
-        report_task(tasks, title=title, detailed=True, ascii=args["--ascii"])
-        return
-
-    if args["--day-by-day"]:
+    elif args["--day-by-day"]:
         task_map = group_task_by(tasks, "date")
 
         for key in sorted(task_map.keys()):
@@ -339,14 +336,14 @@ def do_report(args):
 
             report_task(sorted_by_time)
         return
+    else:
+        tasks = group_task_by(tasks, "name")
+        if args["--dot-list"]:
+            print(_p("\n{}".format(title)))
 
-    tasks = group_task_by(tasks, "name")
-    if args["--dot-list"]:
-        print(_p("\n{}".format(title)))
-
-        for task in tasks:
-            print(_p(" ● (%s) %s" % (task.tid, task.name)))
-        return
+            for task in tasks:
+                print(_p(" ● (%s) %s" % (task.tid, task.name)))
+            return
 
     running = Task.get_running()
     current_running = ["today", "now", "this week", "this month"]
@@ -354,8 +351,8 @@ def do_report(args):
         not query or query.lower() in current_running or query in running.name
     ):
         running.tid = "R"
-        running.work_time = datetime.now() - running.start_time
-        running.end_time = running.start_time
+        running.end_time = datetime.now()
+        running.work_time = running.end_time - running.start_time
         tasks.insert(0, running)
 
     report_task(tasks, title=title, detailed=args["--detailed"], ascii=args["--ascii"])
