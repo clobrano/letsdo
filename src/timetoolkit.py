@@ -124,7 +124,8 @@ def str2datetime(string):
 
     cal = pdt.Calendar()
     res, ok = cal.parseDT(string, datetime.now())
-    if ok:
+    # Older parsedatetime versions return an integer instead of a context.
+    if getattr(ok, "hasDateOrTime", ok):
         return res
 
     raise ValueError("Date format not recognized: %s" % string)

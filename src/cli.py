@@ -3,7 +3,7 @@
 """
 Usage:
     lets do     <name>... [--time=<time>]
-    lets see    [all|config] [--detailed|--day-by-day] [--ascii| --dot-list] [-p|--project] [<query>...]
+    lets see    [all|config] [--detailed|--day-by-day] [--ascii| --dot-list] [-p|--project] [--regex=<pattern>] [<query>...]
     lets edit
     lets cancel
     lets stop   [<time>...]
@@ -12,6 +12,7 @@ Usage:
     lets autocomplete
 
 options:
+    --regex=<pattern> Search task names and end dates (YYYY-MM-DD) across all dates
     -a, --ascii       Print report table in ASCII characters
     -t, --time=<time> Change the start/stop time of the task on the fly
 
@@ -22,6 +23,8 @@ examples:
     lets see last July  # same as above (if we're still in 2019)
     lets see +project   # show activities with +project tag (+project is autocompleted with TAB)
     lets see something  # show activities whose description has he word 'something'
+    lets see --regex='^2023-04-0[1-7]$'  # first week of April 2023
+    lets see this week --regex='Review|Build'
     lets see this week
     lets see last month
     lets see 2019
@@ -29,6 +32,8 @@ examples:
 """
 
 import os
+import re
+import sys
 import docopt
 
 import handlers
@@ -78,7 +83,12 @@ def main():
         if args["<query>"]:
             args["<query>"] = " ".join(args["<query>"])
 
-        do_report(args)
+        try:
+            pattern = re.compile(args["--regex"]) if args["--regex"] else None
+        except re.error as error:
+            print(f"Invalid regular expression: {error}", file=sys.stderr)
+            return 1
+        do_report(args, pattern)
 
     print(msg)
     if not is_ok:
@@ -87,4 +97,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

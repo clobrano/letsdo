@@ -288,6 +288,8 @@ def __get_time_format_from_query(query):
 
 def __get_task_condition_from_query(query):
     format = __get_time_format_from_query(query)
+    if not query:
+        return lambda task: True, "", format
     try:
         query = datetime.strftime(str2datetime(query), format)
     except:
@@ -305,13 +307,13 @@ def __get_task_condition_from_query(query):
     return condition, query, format
 
 
-def do_report(args):
+def do_report(args, pattern=None):
     """Wrap show reports"""
 
-    if not args["all"] and not args["<query>"]:
+    if not args["all"] and not args["<query>"] and pattern is None:
         args["<query>"] = "today"
 
-    query = args["<query>"]
+    query = args["<query>"] or ""
 
     condition, date, format = __get_task_condition_from_query(query)
 
@@ -320,7 +322,14 @@ def do_report(args):
     else:
         title = "{}".format(date)
 
-    tasks = get_tasks(condition)
+    def matches_pattern(name, day):
+        return pattern is None or pattern.search(name) or pattern.search(day)
+
+    tasks = get_tasks(
+        lambda task: condition(task) and matches_pattern(task.name, task.last_end_date)
+    )
+    if pattern is not None:
+        title = f"{title} /{pattern.pattern}/".strip()
 
     if args["--detailed"]:
         tasks.reverse()
@@ -350,8 +359,10 @@ def do_report(args):
 
     running = Task.get_running()
     current_running = ["today", "now", "this week", "this month"]
-    if running and (
-        not query or query.lower() in current_running or query in running.name
+    if (
+        running
+        and matches_pattern(running.name, datetime.now().strftime("%Y-%m-%d"))
+        and (not query or query.lower() in current_running or query in running.name)
     ):
         running.tid = "R"
         running.work_time = datetime.now() - running.start_time
