@@ -356,6 +356,9 @@ def do_report(args):
         running.tid = "R"
         running.work_time = datetime.now() - running.start_time
         running.end_time = running.start_time
+        if running in tasks:
+            previous = tasks.pop(tasks.index(running))
+            running.work_time += previous.work_time
         tasks.insert(0, running)
 
     report_task(tasks, title=title, detailed=args["--detailed"], ascii=args["--ascii"])
