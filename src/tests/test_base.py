@@ -4,7 +4,8 @@
 import os
 import unittest
 from time import sleep
-from datetime import timedelta
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from tasks import Task
 from configuration import (
@@ -14,7 +15,7 @@ from configuration import (
     get_history_file_path,
     CONFIG_FILE_NAME
 )
-from app import work_on
+from app import do_report, work_on
 from app import group_task_by
 from app import get_tasks
 
@@ -52,6 +53,35 @@ class TestLetsdo(unittest.TestCase):
         self.assertEqual(real[0].work_time, timedelta(minutes=6))
         self.assertEqual(real[1].name, "group 2")
         self.assertEqual(real[1].work_time, timedelta(minutes=1))
+
+    @patch("app.report_task")
+    @patch("app.datetime", wraps=datetime)
+    def test_search_combines_running_task_with_previous_intervals(self, clock, report):
+        Task("write notes", start_str="09:00").start()
+        Task.stop("09:20")
+        Task("review notes", start_str="09:20").start()
+        Task.stop("09:30")
+        Task("write notes", start_str="09:30").start()
+
+        clock.now.return_value = datetime.now().replace(
+            hour=9, minute=45, second=0, microsecond=0
+        )
+        do_report(
+            {
+                "all": False,
+                "<query>": "notes",
+                "--detailed": False,
+                "--day-by-day": False,
+                "--dot-list": False,
+                "--ascii": True,
+            }
+        )
+
+        rows = report.call_args.args[0]
+        self.assertEqual([row.name for row in rows], ["write notes", "review notes"])
+        self.assertEqual(rows[0].tid, "R")
+        self.assertEqual(rows[0].work_time, timedelta(minutes=35))
+        self.assertEqual(rows[1].work_time, timedelta(minutes=10))
 
     def test_continue_task_by_index(self):
         """test continue_task_by_index"""
